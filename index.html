@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AquaWise AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap">
+<style>
+  /* ---------- Colors used everywhere (design rules) ---------- */
+  :root {
+    color-scheme: light;
+    --text: #10232f; --grey: #566874; --line: #d6e2ea; --card: #f7fafc;
+    --blue: #0a4f7a; --aqua: #1595b0; --aqua-light: #e8f6f9;
+    --red: #c4372f; --amber: #a86e00; --green: #237a4b; --grey-verdict: #6b7882;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: #fff; color: var(--text);
+    font-family: "Public Sans", system-ui, sans-serif;
+    font-size: 16px; line-height: 1.55;
+  }
+
+  /* ---------- Header band ---------- */
+  header {
+    background: var(--blue); color: #fff;
+    padding: calc(32px + env(safe-area-inset-top, 0px)) 24px 32px;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; }
+  header h1 { margin: 0; font-size: 46px; font-weight: 800; line-height: 1.15; }
+  header p { margin: 6px 0 0; color: #d4e7f2; }
+  header .note { font-size: 13px; margin-top: 10px; }
+
+  main { padding: 32px 24px calc(48px + env(safe-area-inset-bottom, 0px)); }
+
+  /* ---------- Two columns: inputs + results ---------- */
+  .columns { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 32px; align-items: start; }
+  .columns > * { min-width: 0; }
+  @media (max-width: 880px) {
+    .columns { grid-template-columns: minmax(0, 1fr); }
+    header h1 { font-size: 38px; }
+  }
+
+  .field { margin-bottom: 24px; }
+  label, .label { display: block; font-weight: 800; margin-bottom: 8px; }
+  select, input[type="number"] {
+    height: 44px; border: 1px solid var(--line); border-radius: 8px;
+    padding: 0 12px; font: inherit; color: var(--text); background: #fff;
+  }
+  select { width: 100%; }
+  input[type="number"] { width: 100px; }
+
+  /* slider row: slider on the left, value on the right */
+  .slider-row { display: flex; align-items: center; gap: 14px; }
+  input[type="range"] { flex: 1; min-width: 0; accent-color: var(--aqua); }
+  .value { min-width: 48px; text-align: right; font-weight: 600; }
+
+  /* cooling type: 2 x 2 grid of buttons */
+  .cooling { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cool-btn {
+    font: inherit; color: var(--text); text-align: left; cursor: pointer;
+    background: #fff; border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 12px; line-height: 1.35;
+  }
+  .cool-btn b { display: block; font-weight: 800; }
+  .cool-btn span { display: block; color: var(--grey); font-size: 13px; margin-top: 2px; }
+  .cool-btn.selected { border: 2px solid var(--aqua); background: var(--aqua-light); padding: 9px 11px; }
+
+  /* ---------- Results card ---------- */
+  .results {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 28px;
+  }
+  .results h2 { margin: 0 0 12px; font-size: 24px; font-weight: 800; }
+  .meta { margin: 0 0 16px; }
+  .meta .grey { color: var(--grey); }
+
+  /* ---------- Key numbers row ---------- */
+  .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+  @media (max-width: 600px) { .keys { grid-template-columns: 1fr 1fr; } }
+  .key { border-top: 1px solid var(--line); padding-top: 8px; }
+  .key .lab, .key .det { font-size: 13px; color: var(--grey); line-height: 1.4; }
+  .key .num { font-size: 22px; font-weight: 800; line-height: 1.3; }
+
+  /* ---------- Bar chart (plain HTML/CSS) ---------- */
+  .chart-title { font-weight: 800; margin: 0 0 8px; }
+  .chart { display: flex; align-items: flex-end; gap: 6px; height: 170px; border-bottom: 1px solid var(--line); }
+  .bar-col { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+  .bar { width: 100%; background: var(--aqua); border-radius: 4px 4px 0 0; }
+  .bar.peak { background: var(--blue); }
+  .chart-labels { display: flex; gap: 6px; font-size: 12px; color: var(--grey); margin-bottom: 20px; }
+  .chart-labels span { flex: 1; text-align: center; }
+
+  /* ---------- Monthly table ---------- */
+  .mtable { font-size: 13px; min-width: 760px; }
+  .mtable th, .mtable td { padding: 8px 6px; white-space: nowrap; }
+  .mtable td:first-child { font-weight: 800; }
+  .mtable .hot { color: var(--red); font-weight: 600; }
+  .explain { font-size: 14px; color: var(--grey); margin: 12px 0 0; }
+
+  /* one extra key number under the main row */
+  .keys.one { grid-template-columns: 1fr; }
+
+  /* ---------- County water bars ---------- */
+  .subtitle { color: var(--grey); margin: 0 0 16px; }
+  .county-row { display: grid; grid-template-columns: 13em 1fr 6em; align-items: center; gap: 12px; padding: 6px 0; }
+  .county-row .name { font-size: 14px; }
+  .county-row .track { min-width: 0; }
+  .county-row .cbar { height: 18px; background: var(--aqua); border-radius: 9px; }
+  .county-row.dc .cbar { background: var(--red); }
+  .county-row.dc .name, .county-row.dc .val { color: var(--red); font-weight: 800; }
+  .county-row .val { text-align: right; font-weight: 600; }
+  .note-box { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin-top: 16px; }
+  @media (max-width: 600px) {
+    /* on phones: label and number on one line, bar underneath */
+    .county-row { grid-template-columns: 1fr auto; gap: 4px 12px; }
+    .county-row .track { grid-column: 1 / -1; grid-row: 2; }
+  }
+
+  /* ---------- Verdict colors, dots and the big verdict box ---------- */
+  .v-grey { --vc: var(--grey-verdict); } .v-red { --vc: var(--red); }
+  .v-amber { --vc: var(--amber); } .v-green { --vc: var(--green); }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--vc); flex: none; }
+  .vtag { display: inline-flex; align-items: center; gap: 8px; }
+  .vtag b { color: var(--vc); }
+  .verdict { display: flex; gap: 14px; align-items: flex-start; background: #fff; border: 2px solid var(--vc); border-radius: 10px; padding: 18px 20px; margin-bottom: 24px; }
+  .verdict .dot { width: 20px; height: 20px; margin-top: 6px; }
+  .v-title { font-size: 26px; font-weight: 800; line-height: 1.25; color: var(--vc); }
+  .verdict ul { margin: 8px 0 0; padding-left: 20px; color: var(--text); }
+  .verdict li { margin-bottom: 4px; }
+  .hint { font-size: 13px; color: var(--grey); margin-top: 6px; }
+  .rules { max-width: 680px; margin-top: 12px; }
+  .rules li { margin-bottom: 6px; }
+
+  /* ---------- All 20 cities table (stacked cards on phones) ---------- */
+  .all th.l, .all td.l { text-align: left; }
+  .all td { vertical-align: top; }
+  .all select { min-width: 190px; }
+  .all tr.sel td { background: var(--aqua-light); }
+  .all tr.sel td:first-child { box-shadow: inset 4px 0 0 var(--aqua); }
+  .county-small { font-size: 13px; color: var(--grey); font-weight: 400; }
+  @media (max-width: 700px) {
+    .all, .all tbody, .all tr, .all td { display: block; }
+    .all thead { display: none; }
+    .all tr { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; background: #fff; }
+    .all tr.sel { border: 2px solid var(--aqua); background: var(--aqua-light); padding: 9px 11px; }
+    .all tr.sel td { background: none; box-shadow: none !important; }
+    .all td { border: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; text-align: right; }
+    .all td::before { content: attr(data-label); color: var(--grey); font-size: 13px; text-align: left; }
+    .all td.city { display: block; text-align: left; }
+    .all td.city::before { content: none; }
+    .all select { min-width: 0; width: 55%; }
+  }
+
+  /* ---------- The AI part ---------- */
+  .ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 32px; max-width: 780px; margin: 16px 0 8px; }
+  @media (max-width: 600px) { .ai-grid { grid-template-columns: 1fr; } }
+  .ai-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0 16px; }
+  label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; margin: 0; }
+  label.check input { width: 18px; height: 18px; accent-color: var(--aqua); }
+  .train-msg { font-weight: 800; margin: 0 0 12px; }
+  .ai-table { max-width: 780px; }
+  .ai-table th:first-child, .ai-table td:first-child { text-align: left; }
+  .ai-table .good { color: var(--green); font-weight: 600; }
+  .ai-table .warn { color: var(--amber); font-weight: 600; }
+  .ai-table .small { font-size: 13px; color: var(--grey); font-weight: 400; }
+
+  /* ---------- Headings, tables, buttons ---------- */
+  h2.section { font-size: 24px; font-weight: 800; margin: 48px 0 12px; }
+  .table-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: right; }
+  th { font-weight: 800; background: var(--aqua-light); }
+  th:first-child, td:first-child { text-align: left; }
+  .temps th, .temps td { text-align: center; }
+
+  .btn {
+    height: 44px; border-radius: 8px; padding: 0 18px; font: inherit; font-weight: 600;
+    cursor: pointer; background: var(--card); color: var(--text); border: 1px solid var(--line);
+  }
+  .btn.main { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+  .placeholder { color: var(--grey); border: 1px dashed var(--line); border-radius: 8px; padding: 16px; }
+
+  /* collapsible sections */
+  details { border-top: 1px solid var(--line); padding: 14px 0; }
+  details:last-of-type { border-bottom: 1px solid var(--line); }
+  summary { cursor: pointer; font-weight: 800; font-size: 18px; }
+  details .placeholder { margin-top: 12px; }
+
+  /* collapsible sections: card look, bold clickable title */
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0; margin-bottom: 12px; }
+  summary { padding: 14px 18px; }
+  details[open] > summary { border-bottom: 1px solid var(--line); }
+  details > .rules { margin-top: 0; padding: 14px 18px 6px; }
+  .details-body { padding: 14px 18px 8px; max-width: 760px; }
+  .details-body li { margin-bottom: 8px; }
+  .details-body a { color: var(--blue); overflow-wrap: anywhere; }
+
+  /* keep long words and numbers from being cut off on phones */
+  .key, .verdict, .results, .subtitle { overflow-wrap: anywhere; }
+  #summaryBox { white-space: pre-wrap; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; font: inherit; font-size: 14px; margin: 12px 0 0; }
+  .copy-row { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  .copy-row span { font-size: 13px; color: var(--grey); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>AquaWise AI</h1>
+    <p>Water feasibility screening for a proposed AI data center.</p>
+    <p class="note">20 cities in 11 states. Temperatures: NOAA station normals. County water use: USGS 2015. Water stress: from WRI Aqueduct.</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- Inputs (left) + Results card (right) -->
+  <div class="columns">
+    <section>
+      <div class="field">
+        <label for="city">City</label>
+        <select id="city"></select>
+      </div>
+
+      <div class="field">
+        <label for="mw">IT capacity (MW)</label>
+        <div class="slider-row">
+          <input type="range" id="mwSlider" min="10" max="1000" step="1" value="100" aria-label="IT capacity slider">
+          <input type="number" id="mw" min="10" max="1000" value="100">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="util">Average utilization</label>
+        <div class="slider-row">
+          <input type="range" id="util" min="20" max="100" step="1" value="80">
+          <span class="value" id="utilVal">80%</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="label">Cooling type</div>
+        <div class="cooling" id="cooling"></div>
+      </div>
+
+      <div class="field">
+        <label for="stress" id="stressLabel">Water stress</label>
+        <select id="stress"></select>
+        <div class="hint">Baseline water stress from the WRI Aqueduct map. Your choices are saved in this browser.</div>
+      </div>
+    </section>
+
+    <section class="results" aria-live="polite">
+      <h2>Results</h2>
+      <div id="verdict"></div>
+      <p class="meta" id="meta"></p>
+      <div class="keys" id="keys"></div>
+      <div class="keys one" id="keys2"></div>
+      <p class="chart-title">Cooling water by month (million gallons)</p>
+      <div class="chart" id="chart"></div>
+      <div class="chart-labels" id="chartLabels"></div>
+      <div class="table-scroll"><table class="temps mtable" id="temps"></table></div>
+      <p class="explain">Each month’s WUE is set by that month’s normal temperature: cool months use outside air and little water; hot months need evaporation.</p>
+      <div class="copy-row"><button type="button" class="btn" id="copyBtn">Copy summary</button><span id="copyMsg" aria-live="polite"></span></div>
+      <pre id="summaryBox" hidden></pre>
+    </section>
+  </div>
+
+  <!-- Placeholders for later steps -->
+  <h2 class="section" id="countyTitle"></h2>
+  <div id="countySection"></div>
+
+  <h2 class="section">All 20 cities, same facility</h2>
+  <p class="subtitle">Same IT capacity, utilization and cooling type as above. Sorted by peak day / residents, highest first.</p>
+  <div class="table-scroll" id="allCities"></div>
+  <p class="explain">Water stress labels: WRI Aqueduct 4.0, looked up by Vihaan on 12-6-26.</p>
+
+  <h2 class="section">The AI part: training the monthly WUE model</h2>
+  <p>Each month the model sets WUE = low + (high − low) × heat, where heat goes from 0 (month at or below T0) to 1 (month at or above T1). Training searches for the T0, T1 and high settings that best match the water use that real data centers report.</p>
+  <div class="ai-grid">
+    <div class="field"><label for="aiT0">T0: cool limit</label>
+      <div class="slider-row"><input type="range" id="aiT0" min="10" max="26" step="1"><span class="value" id="aiT0Val"></span></div></div>
+    <div class="field"><label for="aiT1">T1: hot limit</label>
+      <div class="slider-row"><input type="range" id="aiT1" min="26" max="40" step="1"><span class="value" id="aiT1Val"></span></div></div>
+    <div class="field"><label for="aiHigh">Evaporative-assist high WUE, normal climates</label>
+      <div class="slider-row"><input type="range" id="aiHigh" min="0.2" max="2" step="0.1"><span class="value" id="aiHighVal"></span></div></div>
+    <div class="field"><label for="aiDesert">Evaporative-assist high WUE, desert climates</label>
+      <div class="slider-row"><input type="range" id="aiDesert" min="0.5" max="4" step="0.1"><span class="value" id="aiDesertVal"></span></div></div>
+  </div>
+  <div class="ai-actions">
+    <button type="button" class="btn main" id="trainBtn">Train on Microsoft data</button>
+    <button type="button" class="btn" id="resetBtn">Reset to defaults</button>
+    <label class="check"><input type="checkbox" id="incIL"> Include Illinois in training (hard case)</label>
+  </div>
+  <p class="train-msg" id="trainMsg" aria-live="polite"></p>
+  <div class="table-scroll"><table class="ai-table" id="trainTable"></table></div>
+  <p class="explain" id="iowaLine"></p>
+
+  <div style="margin-top:48px">
+    <details><summary>Rules behind the verdict</summary>
+      <div class="rules">
+        <div class="field">
+          <label for="limNotice">Noticeable limit</label>
+          <div class="slider-row"><input type="range" id="limNotice" min="1" max="10" step="1" value="2"><span class="value" id="limNoticeVal">2%</span></div>
+        </div>
+        <div class="field">
+          <label for="limLarge">Large limit</label>
+          <div class="slider-row"><input type="range" id="limLarge" min="5" max="40" step="1" value="10"><span class="value" id="limLargeVal">10%</span></div>
+        </div>
+        <p><b>Share</b> = the data center’s peak-day water divided by the water the county’s residents use at home on an average day, times 100. It tells you how big the data center is compared with ordinary household use.</p>
+        <p>The verdict is checked in this order:</p>
+        <ul>
+          <li><b>Grey</b>, “Needs water stress data”: no water stress level has been chosen for the city.</li>
+          <li><b>Red</b>, “Not advisable on water grounds”, if any one of these is true: (a) water stress is extremely high and the yearly average WUE is 0.2 L/kWh or more; (b) water stress is High or worse and the share is at least <span class="nl">2%</span> (noticeable); (c) the share is at least <span class="lg">10%</span> (large) and water stress is Medium-high or worse.</li>
+          <li><b>Yellow</b>, “Caution: possible with conditions”: water stress is High or worse, or the share is at least <span class="nl">2%</span>.</li>
+          <li><b>Green</b>, “Water looks manageable”: none of the above.</li>
+        </ul>
+        <p>“High or worse” means High, Extremely high, or Arid and low water use (which is treated like High). “Medium-high or worse” adds Medium-high.</p>
+      </div></details>
+    <details><summary>How this works and its limits</summary>
+      <div class="details-body"><ul>
+        <li><b>The monthly formula.</b> For each month: IT energy (kWh) = MW × 1000 × 24 × days × utilization. Heat = (month temperature − T0) ÷ (T1 − T0), limited to between 0 and 1. WUE (L/kWh) = low + (high − low) × heat. Water (liters) = energy × WUE. The year is the sum of the 12 months, and gallons = liters ÷ 3.785.</li>
+        <li><b>Peak day.</b> It is the peak month’s water divided by that month’s days, times 1.5, a common water-utility peak factor.</li>
+        <li><b>County data.</b> USGS 2015 is the latest national county-level water use data. It is counted where the water is withdrawn, so a county that buys its water from a neighbor can look small.</li>
+        <li><b>Residents’ use.</b> It is a yearly average per day. The data center’s peak day is compared with residents’ average day, so the share slightly overstates the data center’s impact (residents also use more on their own peak days).</li>
+        <li><b>Screening estimates.</b> WUE depends on each building’s design, so the results are screening estimates, not predictions for one site.</li>
+        <li><b>Power plants.</b> They also use water to make the electricity a data center needs. This tool does not count that water.</li>
+      </ul></div></details>
+    <details><summary>Data sources</summary>
+      <div class="details-body"><ul>
+        <li><a href="https://www.ncei.noaa.gov/products/land-based-station/us-climate-normals" target="_blank" rel="noopener">NOAA U.S. Climate Normals</a></li>
+        <li><a href="https://en.wikipedia.org/wiki/List_of_cities_by_average_temperature" target="_blank" rel="noopener">Wikipedia, List of cities by average temperature</a></li>
+        <li><a href="https://www.weather.gov/media/unr/toptens/rap.pdf" target="_blank" rel="noopener">NWS Rapid City normals</a></li>
+        <li><a href="https://www.sciencebase.gov/catalog/item/get/5af3311be4b0da30c1b245d8" target="_blank" rel="noopener">USGS County-Level Water Use 2015</a></li>
+        <li><a href="https://www.wri.org/applications/aqueduct/water-risk-atlas/" target="_blank" rel="noopener">WRI Aqueduct Water Risk Atlas</a></li>
+        <li><a href="https://datacenters.microsoft.com/?p=1844" target="_blank" rel="noopener">Microsoft datacenter WUE by region</a></li>
+        <li><a href="https://eta-publications.lbl.gov/sites/default/files/2024-12/lbnl-2024-united-states-data-center-energy-usage-report_1.pdf" target="_blank" rel="noopener">LBNL 2024 U.S. Data Center Energy Usage Report</a></li>
+        <li><a href="https://arxiv.org/pdf/2603.02705" target="_blank" rel="noopener">Small Bottle, Big Pipe (2026)</a></li>
+      </ul></div></details>
+  </div>
+
+</main>
+
+<script>
+  // ---------- DATA ----------
+  // t = 12 monthly normal mean temperatures (°C), Jan to Dec.
+  // Water columns are USGS 2015 county withdrawals in million gallons per day (Mgal/d).
+  const CITIES = [
+    {id:"ash", city:"Ashburn", state:"VA", county:"Loudoun County", desert:false, station:"Dulles Airport", t:[1.3,2.4,7.2,13.0,18.3,23.0,25.5,24.5,20.7,14.3,7.8,3.9], population:375629, home_use:30.05, public_supply:6.86, agriculture:1.22, industry_mining:0.52, power_plants:0.0},
+    {id:"ric", city:"Richmond", state:"VA", county:"Richmond City", desert:false, station:"Richmond Intl Airport", t:[3.5,5.0,9.1,14.7,19.3,23.9,26.3,25.3,21.8,15.6,9.8,5.4], population:220289, home_use:17.62, public_supply:70.23, agriculture:0.28, industry_mining:0.05, power_plants:4.25},
+    {id:"dal", city:"Dallas", state:"TX", county:"Dallas County", desert:false, station:"Dallas", t:[8.8,11.1,15.3,19.5,24.1,28.5,30.7,30.7,26.7,20.6,14.3,9.7], population:2553385, home_use:225.36, public_supply:334.54, agriculture:6.76, industry_mining:0.49, power_plants:73.53},
+    {id:"hou", city:"Houston", state:"TX", county:"Harris County", desert:false, station:"Houston", t:[11.5,13.3,16.9,20.7,24.8,27.7,28.9,29.0,26.3,21.7,16.6,12.3], population:4538028, home_use:319.22, public_supply:287.29, agriculture:9.18, industry_mining:7.98, power_plants:6.57},
+    {id:"sat", city:"San Antonio", state:"TX", county:"Bexar County", desert:false, station:"San Antonio", t:[11.0,13.1,16.8,20.8,25.0,28.1,29.3,29.7,26.6,21.8,16.2,11.6], population:1897753, home_use:149.93, public_supply:212.29, agriculture:8.76, industry_mining:7.88, power_plants:771.34},
+    {id:"aus", city:"Austin", state:"TX", county:"Travis County", desert:false, station:"Austin", t:[11.2,13.4,17.1,20.9,24.9,28.3,29.9,30.3,27.1,22.0,16.1,12.0], population:1176558, home_use:87.51, public_supply:122.1, agriculture:3.92, industry_mining:0.95, power_plants:1.83},
+    {id:"phx", city:"Phoenix", state:"AZ", county:"Maricopa County", desert:true, station:"Phoenix", t:[13.6,15.4,18.5,22.7,27.8,32.7,34.9,34.2,31.3,24.8,17.9,13.1], population:4167947, home_use:642.33, public_supply:776.54, agriculture:1246.69, industry_mining:5.31, power_plants:24.08},
+    {id:"tus", city:"Tucson", state:"AZ", county:"Pima County", desert:true, station:"Tucson", t:[11.6,13.1,15.8,19.7,24.6,29.6,30.8,29.8,27.7,21.9,15.6,11.3], population:1010025, home_use:135.54, public_supply:175.4, agriculture:92.67, industry_mining:27.94, power_plants:1.81},
+    {id:"atl", city:"Atlanta", state:"GA", county:"Fulton County", desert:false, station:"Atlanta", t:[7.1,9.2,13.1,17.3,21.8,25.5,27.2,26.8,23.8,18.2,12.3,8.5], population:1010562, home_use:122.66, public_supply:196.32, agriculture:2.61, industry_mining:0.16, power_plants:0.0},
+    {id:"col", city:"Columbus", state:"OH", county:"Franklin County", desert:false, station:"Columbus", t:[-1.3,0.3,5.3,11.8,17.4,22.2,24.1,23.3,19.6,12.9,6.4,1.4], population:1251722, home_use:64.41, public_supply:155.82, agriculture:1.63, industry_mining:30.19, power_plants:0.15},
+    {id:"chi", city:"Chicago", state:"IL", county:"Cook County", desert:false, station:"Chicago", t:[-3.2,-1.2,4.4,10.5,16.6,22.2,24.8,23.9,19.9,12.9,5.8,-0.3], population:5238216, home_use:419.06, public_supply:834.08, agriculture:4.39, industry_mining:67.22, power_plants:0.0},
+    {id:"hil", city:"Hillsboro (Portland area)", state:"OR", county:"Washington County", desert:false, station:"Portland", t:[5.2,6.6,8.9,11.3,14.6,17.6,20.7,20.9,18.1,12.7,8.1,4.7], population:574326, home_use:57.32, public_supply:50.04, agriculture:148.37, industry_mining:0.36, power_plants:0.0},
+    {id:"dsm", city:"Des Moines", state:"IA", county:"Polk County", desert:false, station:"Des Moines Intl Airport", t:[-5.4,-2.8,4.1,10.7,16.9,22.3,24.4,23.3,19.0,11.8,4.1,-2.4], population:467711, home_use:30.33, public_supply:56.09, agriculture:0.61, industry_mining:1.0, power_plants:0.0},
+    {id:"cbl", city:"Council Bluffs", state:"IA", county:"Pottawattamie County", desert:false, station:"Omaha (across the river)", t:[-4.6,-2.1,4.2,10.9,16.9,22.3,24.8,23.7,18.8,11.8,3.8,-3.3], population:93671, home_use:6.07, public_supply:15.02, agriculture:1.42, industry_mining:1.6, power_plants:420.56},
+    {id:"las", city:"Las Vegas", state:"NV", county:"Clark County", desert:true, station:"Las Vegas", t:[8.8,11.1,15.0,19.1,24.7,29.9,33.2,32.1,27.6,20.4,13.1,8.2], population:2114801, home_use:267.28, public_supply:410.13, agriculture:34.53, industry_mining:10.67, power_plants:2.6},
+    {id:"rno", city:"Reno", state:"NV", county:"Washoe County", desert:true, station:"Reno-Tahoe Airport", t:[2.9,4.7,7.9,11.3,15.8,21.5,25.8,24.5,19.9,12.8,6.8,1.9], population:446903, home_use:51.92, public_supply:55.72, agriculture:61.28, industry_mining:0.26, power_plants:0.0},
+    {id:"lax", city:"Los Angeles", state:"CA", county:"Los Angeles County", desert:false, station:"Los Angeles", t:[14.4,14.9,15.9,17.3,18.8,20.7,22.9,23.5,22.8,20.3,16.9,14.2], population:10170292, home_use:820.29, public_supply:1255.74, agriculture:35.01, industry_mining:103.35, power_plants:0.0},
+    {id:"sjc", city:"San Jose", state:"CA", county:"Santa Clara County", desert:false, station:"San Jose", t:[10.8,12.5,13.8,15.2,17.8,20.2,21.6,21.8,20.7,17.9,13.9,10.6], population:1918044, home_use:112.06, public_supply:194.59, agriculture:8.42, industry_mining:12.48, power_plants:0.25},
+    {id:"rap", city:"Rapid City", state:"SD", county:"Pennington County", desert:false, station:"Rapid City Regional Airport", t:[-4.4,-3.3,1.7,6.7,12.2,18.3,22.2,21.7,16.1,8.3,1.7,-3.3], population:108702, home_use:7.87, public_supply:10.62, agriculture:6.66, industry_mining:1.29, power_plants:0.0},
+    {id:"sxf", city:"Sioux Falls", state:"SD", county:"Minnehaha County", desert:false, station:"Sioux Falls Airport", t:[-7.3,-6.5,2.2,8.6,15.3,21.5,24.1,22.4,18.1,9.8,2.3,-5.3], population:207485, home_use:11.79, public_supply:19.65, agriculture:2.57, industry_mining:1.46, power_plants:0.0}
+  ];
+
+  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+  // ---------- SETTINGS: change numbers here ----------
+  // WUE = water use effectiveness, in liters of water per kWh of IT energy.
+  const SETTINGS = {
+    T0: 21,                 // °C: at or below this, month is "cool" (heat fraction 0)
+    T1: 30,                 // °C: at or above this, month is "hot" (heat fraction 1)
+    peakFactor: 1.5,        // peak day = average day in peak month x this
+    litersPerGallon: 3.785,
+    days: [31,28,31,30,31,30,31,31,30,31,30,31],
+    // low = WUE in cool months, high = WUE in hot months, desertHigh = hot-month WUE in desert cities
+    cooling: {
+      A: {low: 1.4, high: 2.5, desertHigh: 2.5},
+      B: {low: 0.1, high: 0.6, desertHigh: 3.5},
+      C: {low: 0,   high: 0,   desertHigh: 0},
+      D: {low: 0,   high: 0.2, desertHigh: 0.2}
+    }
+  };
+
+  // The four cooling choices (name + short grey description)
+  const COOLING = [
+    {key:"A", name:"A. Cooling towers", desc:"Water all year"},
+    {key:"B", name:"B. Outside air + evaporative assist", desc:"Water on hot days"},
+    {key:"C", name:"C. Air-cooled chillers", desc:"No cooling water"},
+    {key:"D", name:"D. Closed-loop liquid + dry coolers", desc:"New AI designs"}
+  ];
+
+  // ---------- Current choices (the "state" of the tool) ----------
+  const state = { cityId: "ash", mw: 100, util: 80, cooling: "B" };
+
+  // ---------- Water stress options (level is what the rules compare) ----------
+  // "Arid and low water use" counts like High (level 4).
+  const STRESS = [
+    {key:"notset",  label:"Not set",                   short:"not set",               level:0},
+    {key:"low",     label:"Low (under 10%)",           short:"low",                   level:1},
+    {key:"lowmed",  label:"Low-medium (10-20%)",       short:"low-medium",            level:2},
+    {key:"medhigh", label:"Medium-high (20-40%)",      short:"medium-high",           level:3},
+    {key:"high",    label:"High (40-80%)",             short:"high",                  level:4},
+    {key:"extreme", label:"Extremely high (over 80%)", short:"extremely high",       level:5},
+    {key:"arid",    label:"Arid and low water use",    short:"arid and low water use", level:4}
+  ];
+
+  // ---------- Your choices, remembered in this browser ----------
+  const saved = { stress: {}, noticeable: 2, large: 10 };
+  try {
+    const old = JSON.parse(localStorage.getItem("aquawise-choices-2") || "{}");
+    for (const id in (old.stress || {})) if (STRESS.some(s => s.key === old.stress[id])) saved.stress[id] = old.stress[id];
+    if (old.noticeable >= 1 && old.noticeable <= 10) saved.noticeable = old.noticeable;
+    if (old.large >= 5 && old.large <= 40) saved.large = old.large;
+  } catch (e) { /* storage not available: use the defaults */ }
+  function savePrefs() {
+    try { localStorage.setItem("aquawise-choices-2", JSON.stringify(saved)); } catch (e) {}
+  }
+  // Starting water stress for each city (WRI Aqueduct 4.0, baseline water stress).
+  // The dropdowns can still change these; a choice made in the browser is saved and wins over this list.
+  const DEFAULT_STRESS = {
+    ash: "low",     ric: "medhigh", dal: "lowmed",  hou: "medhigh", sat: "high",
+    aus: "medhigh", phx: "extreme", tus: "extreme", atl: "high",    col: "medhigh",
+    chi: "high",    hil: "low",     dsm: "lowmed",  cbl: "low",     las: "low",
+    rno: "high",    lax: "extreme", sjc: "lowmed",  rap: "high",    sxf: "high"
+  };
+  const stressOf = id => STRESS.find(s => s.key === (saved.stress[id] || DEFAULT_STRESS[id])) || STRESS[0];
+  const stressOptions = key => STRESS.map(s => `<option value="${s.key}"${s.key === key ? " selected" : ""}>${s.label}</option>`).join("");
+
+  // ---------- The verdict rules ----------
+  function getVerdict(c, r) {
+    const st = stressOf(c.id), lvl = st.level;
+    const share = r.peakDayMgal / c.home_use * 100;      // peak day as % of residents' average day
+    const nl = saved.noticeable, lg = saved.large;
+    const pct = share.toLocaleString(undefined, {maximumFractionDigits: 1}) + "%";
+    const home = c.home_use.toLocaleString(undefined, {maximumFractionDigits: 2});
+    const numbers = `The data center’s peak day is ${fmt(r.peakDayMgal)} Mgal, while residents use ${home} Mgal/day at home (${pct}).`;
+    const out = {share, color: "", title: "", reasons: []};
+
+    if (lvl === 0) {
+      out.color = "grey"; out.title = "Needs water stress data";
+      out.reasons = [
+        `Choose a water stress level for ${c.city} under the cooling buttons, or in the table below.`,
+        numbers
+      ];
+      return out;
+    }
+
+    // red rules (a), (b), (c)
+    const a = st.key === "extreme" && r.avgWue >= 0.2;
+    const b = lvl >= 4 && share >= nl;
+    const cc = lvl >= 3 && share >= lg;
+    if (a || b || cc) {
+      out.color = "red"; out.title = "Not advisable on water grounds";
+      if (a) out.reasons.push(`Water stress is extremely high and the average WUE is ${r.avgWue.toFixed(2)} L/kWh (limit 0.2).`);
+      if (b) out.reasons.push(`Water stress is ${st.short} and the share is ${pct}, at or above the ${nl}% noticeable limit.`);
+      if (cc) out.reasons.push(`The share is ${pct}, at or above the ${lg}% large limit, with ${st.short} water stress.`);
+      if (out.reasons.length < 2) out.reasons.push(numbers);
+      return out;
+    }
+
+    // yellow
+    if (lvl >= 4 || share >= nl) {
+      out.color = "amber"; out.title = "Caution: possible with conditions";
+      if (lvl >= 4) out.reasons.push(`Water stress is ${st.short}, so even a small draw matters.`);
+      if (share >= nl) out.reasons.push(`The share is ${pct}, at or above the ${nl}% noticeable limit (large limit: ${lg}%).`);
+      out.reasons.push(numbers);
+      return out;
+    }
+
+    // green
+    out.color = "green"; out.title = "Water looks manageable";
+    out.reasons = [
+      `Water stress is ${st.short}.`,
+      `The share is ${pct}, below the ${nl}% noticeable limit.`,
+      `Yearly cooling water is ${fmt(r.gallons / 1e6)} million gallons (average WUE ${r.avgWue.toFixed(2)} L/kWh).`
+    ];
+    return out;
+  }
+
+  // text used by the Copy summary button (rebuilt on every update)
+  let summaryText = "";
+
+  // colored dot + bold text (used in the table)
+  const verdictTag = v => `<span class="vtag v-${v.color}"><span class="dot"></span><b>${v.title}</b></span>`;
+
+  // big verdict box at the top of the Results card
+  function showVerdict(c, r) {
+    const v = getVerdict(c, r);
+    const cool = COOLING.find(x => x.key === state.cooling), wl = SETTINGS.cooling[state.cooling];
+    summaryText = [
+      `AquaWise AI screening: ${c.city}, ${c.state} (${c.county})`,
+      `IT capacity ${state.mw} MW, utilization ${state.util}%, cooling ${cool.name} (${cool.desc.toLowerCase()})`,
+      `Water stress: ${stressOf(c.id).label}`,
+      `Model settings: T0 ${SETTINGS.T0} °C, T1 ${SETTINGS.T1} °C, WUE low ${wl.low} / high ${c.desert ? wl.desertHigh : wl.high} L/kWh`,
+      `Yearly cooling water: ${fmt(r.gallons / 1e6)} million gallons (${Math.round(r.liters).toLocaleString()} liters)`,
+      `Peak day: ${fmt(r.peakDayMgal)} Mgal (peak month: ${r.peak < 0 ? "none" : MONTHS[r.peak]})`,
+      `Peak day as % of residents’ average day: ${v.share.toLocaleString(undefined, {maximumFractionDigits: 1})}% (residents use ${c.home_use.toLocaleString(undefined, {maximumFractionDigits: 2})} Mgal/day at home)`,
+      `Verdict: ${v.title}`,
+      ...v.reasons.map(t => "- " + t)
+    ].join("\n");
+    $("verdict").innerHTML = `<div class="verdict v-${v.color}"><span class="dot"></span><div>` +
+      `<div class="v-title">${v.title}</div><ul>${v.reasons.map(t => `<li>${t}</li>`).join("")}</ul></div></div>`;
+  }
+
+  // the "All 20 cities" table, sorted by share (highest first)
+  function showAll() {
+    const list = CITIES.map(c => { const r = calculate(c); return {c, r, v: getVerdict(c, r)}; })
+      .sort((x, y) => y.v.share - x.v.share);
+    const rows = list.map(({c, r, v}) =>
+      `<tr class="${c.id === state.cityId ? "sel" : ""}">` +
+      `<td class="city l"><b>${c.city}, ${c.state}</b><div class="county-small">${c.county}</div></td>` +
+      `<td data-label="Data center: water per year">${fmt(r.gallons / 1e6)} Mgal</td>` +
+      `<td data-label="Data center: peak day (Mgal)">${fmt(r.peakDayMgal)}</td>` +
+      `<td data-label="Residents: average day at home (Mgal)">${c.home_use.toLocaleString(undefined, {maximumFractionDigits: 2})}</td>` +
+      `<td data-label="Peak day / residents (%)">${v.share.toLocaleString(undefined, {maximumFractionDigits: 1})}%</td>` +
+      `<td class="l" data-label="Water stress"><select data-id="${c.id}" aria-label="Water stress for ${c.city}">${stressOptions(stressOf(c.id).key)}</select></td>` +
+      `<td class="l" data-label="Verdict">${verdictTag(v)}</td></tr>`
+    ).join("");
+    $("allCities").innerHTML = `<table class="all"><thead><tr>` +
+      `<th class="l">City and county</th><th>Data center: water per year</th><th>Data center: peak day (Mgal)</th>` +
+      `<th>Residents: average day at home (Mgal)</th><th>Peak day / residents (%)</th><th class="l">Water stress</th><th class="l">Verdict</th>` +
+      `</tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  // keep the dropdown, sliders and rule text in step with the saved choices
+  function syncControls(c) {
+    $("stress").value = stressOf(c.id).key;
+    $("stressLabel").textContent = "Water stress for " + c.city + ", " + c.state;
+    $("limNotice").value = saved.noticeable; $("limNoticeVal").textContent = saved.noticeable + "%";
+    $("limLarge").value = saved.large;       $("limLargeVal").textContent = saved.large + "%";
+    document.querySelectorAll(".nl").forEach(el => el.textContent = saved.noticeable + "%");
+    document.querySelectorAll(".lg").forEach(el => el.textContent = saved.large + "%");
+  }
+
+  const $ = id => document.getElementById(id);
+
+  // ---------- Build the city dropdown, grouped by state ----------
+  function buildCityMenu() {
+    const states = [...new Set(CITIES.map(c => c.state))].sort();
+    $("city").innerHTML = states.map(st => {
+      const options = CITIES.filter(c => c.state === st)
+        .sort((a, b) => a.city.localeCompare(b.city))
+        .map(c => `<option value="${c.id}">${c.city}, ${c.state}</option>`).join("");
+      return `<optgroup label="${st}">${options}</optgroup>`;
+    }).join("");
+    $("city").value = state.cityId;
+  }
+
+  // ---------- Build the four cooling buttons ----------
+  function buildCoolingButtons() {
+    $("cooling").innerHTML = COOLING.map(c =>
+      `<button type="button" class="cool-btn" data-key="${c.key}"><b>${c.name}</b><span>${c.desc}</span></button>`
+    ).join("");
+    $("cooling").addEventListener("click", e => {
+      const btn = e.target.closest(".cool-btn");
+      if (!btn) return;
+      state.cooling = btn.dataset.key;
+      render();
+    });
+  }
+
+  // ---------- The AI part: training the monthly WUE model ----------
+  const DEFAULTS = {T0: 21, T1: 30, high: 0.6, desertHigh: 3.5};
+
+  // Microsoft reported WUE (L/kWh) and the city in this tool used for each region
+  const TRAIN = [
+    {region: "Arizona",  cityId: "phx", reported: 1.63},
+    {region: "Iowa",     cityId: "dsm", reported: 0.14},
+    {region: "Texas",    cityId: "sat", reported: 0.25},
+    {region: "Virginia", cityId: "ric", reported: 0.14},
+    {region: "Illinois", cityId: "chi", reported: 0.74, hard: true}   // left out unless ticked
+  ];
+  let trainedMsg = "";   // shown after training, cleared when you change anything
+
+  // heat fraction: 0 at or below T0, 1 at or above T1, in between a straight line
+  function heatOf(temp, T0, T1) {
+    if (T1 <= T0) return temp > T0 ? 1 : 0;   // guard so we never divide by zero
+    return Math.min(1, Math.max(0, (temp - T0) / (T1 - T0)));
+  }
+
+  // yearly average WUE for cooling type B in one city, for any set of settings
+  // (energy is the same every day, so the yearly average is a days-weighted average)
+  function avgWueB(c, T0, T1, high, desertHigh) {
+    const low = SETTINGS.cooling.B.low, hi = c.desert ? desertHigh : high;
+    let sum = 0, days = 0;
+    c.t.forEach((t, i) => {
+      sum += SETTINGS.days[i] * (low + (hi - low) * heatOf(t, T0, T1));
+      days += SETTINGS.days[i];
+    });
+    return sum / days;
+  }
+
+  const trainingSet = () => TRAIN.filter(t => !t.hard || $("incIL").checked);
+
+  // average (absolute) error of a set of settings over the training regions
+  function avgError(T0, T1, high, desertHigh, set) {
+    let err = 0;
+    for (const s of set) err += Math.abs(avgWueB(s.c, T0, T1, high, desertHigh) - s.reported);
+    return err / set.length;
+  }
+
+  // try every combination and keep the one with the smallest average error
+  function train() {
+    const set = trainingSet().map(t => ({c: CITIES.find(x => x.id === t.cityId), reported: t.reported}));
+    let best = null;
+    for (let T0 = 12; T0 <= 25; T0++) {
+      for (const T1 of [26, 28, 30, 32, 35, 38]) {
+        if (T1 < T0 + 4) continue;                       // T1 must be at least T0 + 4
+        for (let h = 2; h <= 20; h++) {                  // normal high 0.2 to 2.0 (whole numbers avoid rounding noise)
+          for (let d = 5; d <= 40; d++) {                // desert high 0.5 to 4.0
+            const err = avgError(T0, T1, h / 10, d / 10, set);
+            if (!best || err < best.err - 1e-12) best = {T0, T1, high: h / 10, desertHigh: d / 10, err};
+          }
+        }
+      }
+    }
+    SETTINGS.T0 = best.T0; SETTINGS.T1 = best.T1;
+    SETTINGS.cooling.B.high = best.high; SETTINGS.cooling.B.desertHigh = best.desertHigh;
+    trainedMsg = `Trained on ${set.length} regions: average error ${best.err.toFixed(2)} L/kWh.`;
+    render();
+  }
+
+  function resetDefaults() {
+    SETTINGS.T0 = DEFAULTS.T0; SETTINGS.T1 = DEFAULTS.T1;
+    SETTINGS.cooling.B.high = DEFAULTS.high; SETTINGS.cooling.B.desertHigh = DEFAULTS.desertHigh;
+    trainedMsg = "";
+    render();
+  }
+
+  // draw the sliders, the comparison table and the Council Bluffs check
+  function showAI() {
+    const S = SETTINGS, B = S.cooling.B;
+    $("aiT0").value = S.T0;           $("aiT0Val").textContent = S.T0 + " °C";
+    $("aiT1").value = S.T1;           $("aiT1Val").textContent = S.T1 + " °C";
+    $("aiHigh").value = B.high;       $("aiHighVal").textContent = B.high.toFixed(1);
+    $("aiDesert").value = B.desertHigh; $("aiDesertVal").textContent = B.desertHigh.toFixed(1);
+
+    const used = $("incIL").checked;
+    let total = 0, n = 0;
+    const rows = TRAIN.map(t => {
+      const c = CITIES.find(x => x.id === t.cityId);
+      const model = avgWueB(c, S.T0, S.T1, B.high, B.desertHigh);
+      const err = model - t.reported;
+      const inTraining = !t.hard || used;
+      if (inTraining) { total += Math.abs(err); n++; }
+      const cls = Math.abs(err) <= 0.1 + 1e-9 ? "good" : "warn";   // small error = green, larger = amber
+      const note = t.hard ? ` <span class="small">hard case${used ? "" : ", not used in training"}</span>` : "";
+      return `<tr><td>${t.region} (${c.city})${note}</td><td>${t.reported.toFixed(2)}</td><td>${model.toFixed(2)}</td>` +
+        `<td class="${cls}">${err >= 0 ? "+" : "−"}${Math.abs(err).toFixed(2)}</td></tr>`;
+    }).join("");
+    $("trainTable").innerHTML = `<tr><th>Region (city)</th><th>Reported WUE</th><th>Model WUE</th><th>Error</th></tr>${rows}`;
+    $("trainMsg").textContent = trainedMsg || `Current settings: average error ${(total / n).toFixed(2)} L/kWh over ${n} regions.`;
+
+    // Council Bluffs check: model's peak month vs average, type B
+    const cb = CITIES.find(x => x.id === "cbl");
+    const hi = cb.desert ? B.desertHigh : B.high;
+    const monthly = cb.t.map(t => B.low + (hi - B.low) * heatOf(t, S.T0, S.T1));
+    const peak = Math.max(...monthly), avg = avgWueB(cb, S.T0, S.T1, B.high, B.desertHigh);
+    $("iowaLine").textContent = `Council Bluffs, cooling type B: the model’s peak month is ${peak.toFixed(2)} L/kWh and the yearly average is ${avg.toFixed(2)}, so peak / average = ${(peak / avg).toFixed(1)}, compared with 4.3 measured at a published Iowa site.`;
+  }
+
+  // ---------- The water calculation, month by month ----------
+  function calculate(c) {
+    const S = SETTINGS, cool = S.cooling[state.cooling];
+    const high = c.desert ? cool.desertHigh : cool.high;
+    const months = c.t.map((temp, i) => {
+      const days = S.days[i];
+      // 1. IT energy this month (kWh)
+      const kwh = state.mw * 1000 * 24 * days * (state.util / 100);
+      // 2. Heat fraction: 0 when cool, 1 when hot (limited to 0..1)
+      const heat = heatOf(temp, S.T0, S.T1);
+      // 3. WUE for the month (L/kWh)
+      const wue = cool.low + (high - cool.low) * heat;
+      // 4. Water this month (liters and gallons)
+      const liters = kwh * wue;
+      return {temp, days, kwh, wue, liters, gallons: liters / S.litersPerGallon};
+    });
+    const liters = months.reduce((s, m) => s + m.liters, 0);
+    const kwh = months.reduce((s, m) => s + m.kwh, 0);
+    const gallons = liters / S.litersPerGallon;
+    // 5. Peak month and peak day
+    let peak = -1, best = 0;
+    months.forEach((m, i) => { if (m.liters > best) { best = m.liters; peak = i; } });
+    const peakDayMgal = peak < 0 ? 0 : months[peak].gallons / months[peak].days * S.peakFactor / 1e6;
+    return {months, liters, gallons, avgWue: liters / kwh, peak, peakDayMgal};
+  }
+
+  // number formatting helpers
+  const fmt = n => n >= 100 ? n.toLocaleString(undefined, {maximumFractionDigits: 0})
+                : n >= 10 ? n.toFixed(1) : n.toFixed(2);
+
+  // ---------- Show the numbers, chart and table ----------
+  function showResults(c) {
+    const r = calculate(c), T0 = SETTINGS.T0;
+    const peakM = r.peak < 0 ? null : r.months[r.peak];
+
+    // four key numbers
+    const key = (lab, num, det) => `<div class="key"><div class="lab">${lab}</div><div class="num">${num}</div><div class="det">${det}</div></div>`;
+    $("keys").innerHTML =
+      key("Yearly cooling water", fmt(r.gallons / 1e6) + " Mgal", Math.round(r.liters).toLocaleString() + " liters") +
+      key("Peak month", peakM ? MONTHS[r.peak] : "None", peakM ? fmt(peakM.gallons / 1e6) + " million gal" : "no cooling water") +
+      key("Peak day", fmt(r.peakDayMgal) + " Mgal", "million gallons per day") +
+      key("Average WUE", r.avgWue.toFixed(2), "liters per kWh, whole year");
+
+    // bar chart: tallest bar fills the height; peak month is dark blue
+    const max = Math.max(...r.months.map(m => m.liters), 1e-9);
+    $("chart").innerHTML = r.months.map((m, i) =>
+      `<div class="bar-col" title="${MONTHS[i]}: ${fmt(m.gallons / 1e6)} million gal"><div class="bar${i === r.peak ? " peak" : ""}" style="height:${m.liters / max * 100}%"></div></div>`
+    ).join("");
+    $("chartLabels").innerHTML = MONTHS.map(m => `<span>${m[0]}</span>`).join("");
+
+    // monthly table: 4 rows, 12 month columns (temps above T0 in red)
+    const row = (label, cells) => `<tr><td>${label}</td>${cells.join("")}</tr>`;
+    $("temps").innerHTML =
+      `<tr><th>Month</th>${MONTHS.map(m => `<th>${m}</th>`).join("")}</tr>` +
+      row("Temp °C", r.months.map(m => `<td class="${m.temp > T0 ? "hot" : ""}">${m.temp.toFixed(1)}</td>`)) +
+      row("WUE L/kWh", r.months.map(m => `<td>${m.wue.toFixed(2)}</td>`)) +
+      row("Water (million gal)", r.months.map(m => `<td>${fmt(m.gallons / 1e6)}</td>`));
+
+    // peak day compared with what residents use at home
+    const pct = r.peakDayMgal / c.home_use * 100;
+    $("keys2").innerHTML = key("Peak day as % of residents’ average day",
+      pct.toLocaleString(undefined, {maximumFractionDigits: 1}) + "%",
+      "residents use " + c.home_use.toLocaleString(undefined, {maximumFractionDigits: 2}) + " Mgal/day at home");
+
+    showCounty(c, r);
+    showVerdict(c, r);
+    showAll();
+    syncControls(c);
+    showAI();
+  }
+
+  // ---------- County section: where the water already goes ----------
+  function showCounty(c, r) {
+    $("countyTitle").textContent = c.county + ", " + c.state + ": where the water already goes";
+    const avgDayMgal = r.gallons / 365 / 1e6;   // average day = yearly gallons / 365
+    const rows = [
+      {name: "Residents at home", value: c.home_use},
+      {name: "Public water supply", value: c.public_supply},
+      {name: "Agriculture", value: c.agriculture},
+      {name: "Industry and mining", value: c.industry_mining},
+      {name: "Power plants", value: c.power_plants},
+      {name: "This data center, peak day", value: r.peakDayMgal, dc: true},
+      {name: "This data center, average day", value: avgDayMgal, dc: true}
+    ];
+    const max = Math.max(...rows.map(x => x.value), 1e-9);   // bars are scaled to the largest value
+    const num = n => n.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    let html = `<p class="subtitle">USGS 2015 withdrawals, million gallons per day. Population ${c.population.toLocaleString()} (2015). Temperatures from ${c.station}.</p>`;
+    html += rows.map(x => {
+      const w = x.value > 0 ? Math.max(x.value / max * 100, 0.5) : 0;
+      return `<div class="county-row${x.dc ? " dc" : ""}"><div class="name">${x.name}</div>` +
+        `<div class="track"><div class="cbar" style="width:${w}%"></div></div><div class="val">${num(x.value)}</div></div>`;
+    }).join("");
+    if (c.id === "ash") {
+      html += `<div class="note-box">Loudoun County buys most of its public supply from a neighboring county, so its own withdrawals look small; compare with residents’ home use instead.</div>`;
+    }
+    $("countySection").innerHTML = html;
+  }
+
+  // ---------- Draw the Results card ----------
+  function render() {
+    const c = CITIES.find(x => x.id === state.cityId);
+
+    // highlight the selected cooling button
+    document.querySelectorAll(".cool-btn").forEach(b => {
+      const on = b.dataset.key === state.cooling;
+      b.classList.toggle("selected", on);
+      b.setAttribute("aria-pressed", on);
+    });
+
+    $("meta").innerHTML =
+      `<b>${c.city}, ${c.state}</b><br>` +
+      `<span class="grey">County:</span> ${c.county}<br>` +
+      `<span class="grey">Weather station:</span> ${c.station}`;
+
+    showResults(c);
+  }
+
+  // ---------- Keep the slider and number box in sync ----------
+  function setMW(value) {
+    let v = Math.round(Number(value));
+    if (isNaN(v)) return;
+    v = Math.min(1000, Math.max(10, v));
+    state.mw = v;
+    $("mwSlider").value = v;
+    $("mw").value = v;
+    render();
+  }
+
+  // ---------- Start ----------
+  buildCityMenu();
+  buildCoolingButtons();
+
+  $("city").addEventListener("change", e => { state.cityId = e.target.value; render(); });
+  $("mwSlider").addEventListener("input", e => setMW(e.target.value));
+  $("mw").addEventListener("change", e => setMW(e.target.value));
+  $("util").addEventListener("input", e => {
+    state.util = Number(e.target.value);
+    $("utilVal").textContent = state.util + "%";
+    render();
+  });
+
+  // water stress dropdown (left), limit sliders, and the dropdowns inside the table
+  $("stress").innerHTML = stressOptions("notset");
+  $("stress").addEventListener("change", e => { saved.stress[state.cityId] = e.target.value; savePrefs(); render(); });
+  $("limNotice").addEventListener("input", e => { saved.noticeable = Number(e.target.value); savePrefs(); render(); });
+  $("limLarge").addEventListener("input", e => { saved.large = Number(e.target.value); savePrefs(); render(); });
+  $("allCities").addEventListener("change", e => {
+    const sel = e.target.closest("select[data-id]");
+    if (!sel) return;
+    saved.stress[sel.dataset.id] = sel.value;
+    savePrefs();
+    render();
+    // the table was redrawn, so put the keyboard focus back on the same dropdown
+    const again = $("allCities").querySelector(`select[data-id="${sel.dataset.id}"]`);
+    if (again) again.focus();
+  });
+
+  // The AI part: sliders change the settings, buttons train or reset
+  const aiSlider = (id, apply) => $(id).addEventListener("input", e => { apply(Number(e.target.value)); trainedMsg = ""; render(); });
+  aiSlider("aiT0", v => SETTINGS.T0 = v);
+  aiSlider("aiT1", v => SETTINGS.T1 = v);
+  aiSlider("aiHigh", v => SETTINGS.cooling.B.high = v);
+  aiSlider("aiDesert", v => SETTINGS.cooling.B.desertHigh = v);
+  $("incIL").addEventListener("change", () => { trainedMsg = ""; render(); });
+  $("trainBtn").addEventListener("click", train);
+  $("resetBtn").addEventListener("click", resetDefaults);
+
+  // Copy summary button (falls back to showing the text if copying is blocked)
+  $("copyBtn").addEventListener("click", async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(summaryText); ok = true; }
+    catch (e) {
+      try {
+        const t = document.createElement("textarea");
+        t.value = summaryText; t.style.position = "fixed"; t.style.opacity = "0";
+        document.body.appendChild(t); t.select(); ok = document.execCommand("copy"); t.remove();
+      } catch (e2) {}
+    }
+    $("summaryBox").hidden = ok;
+    $("summaryBox").textContent = ok ? "" : summaryText;
+    $("copyMsg").textContent = ok ? "Copied." : "Copying is blocked here, so the text is shown below.";
+    setTimeout(() => { $("copyMsg").textContent = ""; }, 4000);
+  });
+
+  render();
+</script>
+</body>
+</html>
